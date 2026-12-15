@@ -1,0 +1,22 @@
+{
+  "name": "orca-pr-feedback",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "esbuild src/worker.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/worker.mjs --minify --legal-comments=none --external:orca --external:'orca/*' --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "typecheck": "tsc -p .",
+    "test": "node --test 'src/*.test.ts'"
+  },
+  "dependencies": {
+    "handlebars": "^4.7.10",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  },
+  "packageManager": "pnpm@12.29.0"
+}

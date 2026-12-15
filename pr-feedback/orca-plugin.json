@@ -1,0 +1,123 @@
+{
+  "manifestVersion": 2,
+  "id": "pr-feedback",
+  "name": "PR Feedback",
+  "version": "0.1.0",
+  "description": "Sends failed checks, reviews, comments and merge conflicts on your pull requests to the chat agent in the PR's worktree.",
+  "license": "MIT",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "dist/worker.mjs",
+  "capabilities": [{ "kind": "storage:own" }, { "kind": "settings:own" }],
+  "contributes": {
+    "commands": [{ "id": "check-now", "title": "PR Feedback: Check pull requests now" }],
+    "statusBarItems": [
+      {
+        "id": "status",
+        "text": "PR feedback",
+        "icon": "branch",
+        "tooltip": "Starting",
+        "command": "check-now"
+      }
+    ],
+    "settings": [
+      {
+        "key": "pollSeconds",
+        "title": "Seconds between GitHub polls",
+        "description": "Each poll costs one GitHub API point, plus one for each of your open pull requests that has an Orca worktree.",
+        "type": "integer",
+        "default": 60,
+        "minimum": 15
+      },
+      {
+        "key": "ciSettleSeconds",
+        "title": "Seconds a failed check waits for others",
+        "description": "Failures are batched into one message. A failure is sent sooner once every check on the commit has finished.",
+        "type": "integer",
+        "default": 60,
+        "minimum": 0
+      },
+      {
+        "key": "batchSeconds",
+        "title": "Seconds a review or comment waits for others",
+        "type": "integer",
+        "default": 15,
+        "minimum": 0
+      },
+      { "key": "forwardCi", "title": "Send failed checks", "type": "boolean", "default": true },
+      { "key": "forwardConflicts", "title": "Send merge conflicts", "type": "boolean", "default": true },
+      { "key": "forwardReviews", "title": "Send reviews", "type": "boolean", "default": true },
+      { "key": "forwardComments", "title": "Send comments", "type": "boolean", "default": true },
+      {
+        "key": "ignoreChecks",
+        "title": "Checks to ignore",
+        "description": "Comma-separated names, or Workflow/Check names. * and ? are wildcards.",
+        "type": "string",
+        "default": "",
+        "placeholder": "Teardown Preview, Slack *"
+      },
+      {
+        "key": "ignoreAuthors",
+        "title": "Authors to ignore",
+        "description": "Comma-separated GitHub logins whose reviews and comments are never sent.",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "botReviews",
+        "title": "Send reviews from bots",
+        "description": "Code review apps. A bot review is sent only when it has inline comments or requests changes.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "botComments",
+        "title": "Send comments from bots",
+        "description": "Deploy previews, coverage reports and issue-tracker links.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "ownComments",
+        "title": "Your own reviews and comments",
+        "description": "The agent posts with your gh login too, so Auto skips the ones posted while an agent in that worktree was working.",
+        "type": "string",
+        "default": "auto",
+        "enum": ["auto", "always", "never"],
+        "enumLabels": ["Auto", "Always send", "Never send"]
+      },
+      {
+        "key": "instructionsCi",
+        "title": "Instructions for failed checks",
+        "type": "string",
+        "multiline": true,
+        "default": "Read the failing logs, fix the cause, and push the fix."
+      },
+      {
+        "key": "instructionsConflict",
+        "title": "Instructions for merge conflicts",
+        "description": "{base} is replaced with the base branch.",
+        "type": "string",
+        "multiline": true,
+        "default": "Bring in the latest {base} (merge or rebase, whichever this repo uses), resolve the conflicts, and push."
+      },
+      {
+        "key": "instructionsReview",
+        "title": "Instructions for reviews",
+        "type": "string",
+        "multiline": true,
+        "default": "Address this review feedback, then push."
+      },
+      {
+        "key": "instructionsComment",
+        "title": "Instructions for comments",
+        "type": "string",
+        "multiline": true,
+        "default": "If the comment asks for a change, make it and push. Otherwise no action is needed."
+      }
+    ]
+  }
+}
