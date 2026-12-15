@@ -1,0 +1,36 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-catalog.v2.schema.json",
+  "catalogVersion": 2,
+  "name": "digitalindy Orca Plugins",
+  "owner": "digitalindy",
+  "plugins": [
+    {
+      "id": "digitalindy.pr-feedback",
+      "source": {
+        "kind": "git",
+        "url": "https://github.com/digitalindy/orca-plugins.git",
+        "ref": "main",
+        "path": "pr-feedback"
+      },
+      "description": "Sends failed checks, reviews, comments and merge conflicts on your pull requests to the chat agent in the PR's worktree.",
+      "releases": [
+        {
+          "version": "0.1.0",
+          "commit": "cf01b51b5d3718e1362764c4a2d3d11b0bdcfda4",
+          "contentHash": "7f8dfff85704499e45f5da11d740404f6bcb775c562c350106091e7dcd7057ad",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.248",
+          "name": "PR Feedback",
+          "license": "MIT",
+          "repository": "https://github.com/digitalindy/orca-plugins",
+          "updatedAt": "2026-12-15",
+          "contributes": [
+            { "kind": "commands", "name": "PR Feedback: Check pull requests now" },
+            { "kind": "statusBarItems", "name": "PR feedback" }
+          ],
+          "capabilities": ["storage:own", "settings:own"]
+        }
+      ]
+    }
+  ]
+}
