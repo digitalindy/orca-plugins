@@ -19,16 +19,21 @@ Read the failing logs, fix the cause, and push the fix.
 
 Needs the [GitHub CLI](https://cli.github.com) logged in (`gh auth status`) and Orca 1.4.248 or later.
 
-From the root of the `orca-plugins` repository:
+It installs from this repository's catalog:
 
 ```sh
-cd pr-feedback
-pnpm install && pnpm build
-orca plugin dev load .
+orca plugin catalog add digitalindy/orca-plugins
+orca plugin install digitalindy.pr-feedback
 ```
 
-The load stops with `approval_required` and prints the same command with `--approve <fingerprint>`.
-Run that to approve it: the plugin is a `trusted-worker`, a Node process that runs as you.
+Each command stops with `approval_required` and prints the same command with `--approve <fingerprint>`.
+Run that to approve it. Adding the catalog lets Orca install and update plugins from this repository.
+The plugin is a `trusted-worker`, a Node process that runs as you.
+
+Or, in Orca: Settings → Plugins → **⋯** → **Catalog sources…**, add
+`https://github.com/digitalindy/orca-plugins.git` with ref `main`, then find **PR Feedback** and install it.
+
+`orca plugin update digitalindy.pr-feedback` moves to the newest release the catalog lists.
 
 The status bar shows **PR feedback**. Hover it for what is queued and why; click it to poll GitHub now.
 
@@ -60,7 +65,8 @@ and sends to that worktree's chat. With several chats there, the most recently a
 - **First sight.** A PR seen for the first time sends its failing checks and conflict, not its earlier
   reviews and comments.
 
-Every event found, sent, skipped or dropped is logged with its reason: `orca plugin logs local.pr-feedback`.
+Every event found, sent, skipped or dropped is logged with its reason: `orca plugin logs digitalindy.pr-feedback`
+(`local.pr-feedback` for a development folder).
 
 ## Settings
 
@@ -84,10 +90,18 @@ your open PRs that has a worktree: about 360 an hour for five PRs at the default
 ## Develop
 
 ```sh
+pnpm install
 pnpm test        # node --test
 pnpm typecheck
 pnpm build       # bundles src/ into dist/worker.mjs, which the manifest runs
+orca plugin dev load .
 ```
+
+`dev load` stops with `approval_required` like an install; re-run it with the `--approve` it prints.
+Don't run a development folder and the catalog install at the same time: both would poll and send
+every event twice. Remove the installed copy first (`orca plugin uninstall digitalindy.pr-feedback`).
 
 `dist/` is committed: a Git install gets no `node_modules`, so the worker ships bundled. Rebuild
 before committing a change to `src/`; a loaded development folder reloads when `dist/` changes.
+
+To release a change, see [Release a new version](../README.md#release-a-new-version).
