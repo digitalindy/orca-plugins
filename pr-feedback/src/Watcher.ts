@@ -1,5 +1,5 @@
 import type { OrcaWorkerApi } from 'orca/worker'
-import { type ChatAgent, pickChat, WorkSpells } from './agents.ts'
+import { pickChat, WorkSpells } from './agents.ts'
 import { type Config, readConfig } from './config.ts'
 import { applyCancelReason, detect, readiness } from './feedback.ts'
 import { type CancelReason, fetchCancelReason, fetchOpenPullRequests, fetchSnapshot } from './github.ts'
@@ -7,13 +7,9 @@ import { emptyPrState, type PrState, PrStateSchema, type Snapshot } from './mode
 import { type Agent, listAgents, listRepoRemotes, listWorktrees, sendToChat, type Worktree } from './orcaCli.ts'
 import { buildPrompt } from './prompt.ts'
 
-/** A chat must have been done this long, so a message doesn't land as you start typing to it. */
-const IDLE_GRACE_MS = 8_000
 const STORAGE_PREFIX = 'pr:'
 
 type Tracked = { snap: Snapshot; worktree: Worktree; state: PrState }
-
-type Target = { ready: true; chat: ChatAgent } | { ready: false; reason: string }
 
 function errorMessage(error: unknown): string {
   if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') {
@@ -34,8 +30,6 @@ function headKey(remote: string, branch: string): string {
 /** Watches your open PRs that have an Orca worktree and sends their feedback to the chat there. */
 export class Watcher {
   private readonly spells = new WorkSpells()
-  /** When each chat was first seen done, for the idle grace. */
-  private readonly doneSince = new Map<string, number>()
   /** Check run id → why it was cancelled; a finished check's annotations don't change. */
   private readonly cancelReasons = new Map<number, CancelReason>()
   /** PR key (`owner/name#123`) → what the last poll saw. */
@@ -78,7 +72,7 @@ export class Watcher {
     try {
       const config = await readConfig(this.orca)
       const agents = await listAgents()
-      this.observe(agents, now)
+      this.spells.observe(agents, now)
       if (now >= this.nextPollAt) {
         this.nextPollAt = now + config.pollSeconds * 1000
         await this.poll(config, now)
@@ -91,20 +85,6 @@ export class Watcher {
       this.orca.log(`error: ${this.error}`)
     }
     await this.updateStatusBar()
-  }
-
-  private observe(agents: Agent[], now: number): void {
-    this.spells.observe(agents, now)
-    for (const agent of agents) {
-      if (agent.kind !== 'chat') {
-        continue
-      }
-      if (agent.state === 'done') {
-        this.doneSince.set(agent.sessionId, this.doneSince.get(agent.sessionId) ?? now)
-      } else {
-        this.doneSince.delete(agent.sessionId)
-      }
-    }
   }
 
   private async poll(config: Config, now: number): Promise<void> {
@@ -190,37 +170,20 @@ export class Watcher {
         }
         continue
       }
-      const target = this.target(agents, entry.worktree, now)
-      if (!target.ready) {
-        this.holds.set(key, target.reason)
+      const chat = pickChat(agents, entry.worktree.id)
+      if (chat === undefined) {
+        this.holds.set(key, `no chat in ${entry.worktree.name}`)
         if (dropped.length > 0) {
           await this.update(key, entry, [...wait, ...send])
         }
         continue
       }
-      await sendToChat(target.chat.sessionId, buildPrompt(send, entry.snap, config))
+      await sendToChat(chat.sessionId, buildPrompt(send, entry.snap, config))
       this.spells.start(entry.worktree.id, now)
-      this.doneSince.delete(target.chat.sessionId)
       this.lastSent = { pr: key, at: now }
       this.orca.log(`${key} sent to ${entry.worktree.name}: ${send.map((event) => event.title).join('; ')}`)
       await this.update(key, entry, wait)
     }
-  }
-
-  /** The worktree's chat, once it has been done for the idle grace. */
-  private target(agents: Agent[], worktree: Worktree, now: number): Target {
-    const chat = pickChat(agents, worktree.id)
-    if (chat === undefined) {
-      return { ready: false, reason: `no chat in ${worktree.name}` }
-    }
-    if (chat.state !== 'done') {
-      return { ready: false, reason: `chat is ${chat.state}` }
-    }
-    const since = this.doneSince.get(chat.sessionId) ?? now
-    if (now - since < IDLE_GRACE_MS) {
-      return { ready: false, reason: 'chat just finished' }
-    }
-    return { ready: true, chat }
   }
 
   private async update(key: string, entry: Tracked, queue: PrState['queue']): Promise<void> {

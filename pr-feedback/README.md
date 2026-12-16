@@ -2,7 +2,7 @@
 
 Sends what happens on your pull requests to the chat agent working in the PR's Orca worktree:
 failed checks with their log commands, reviews with their inline comments, PR comments, and
-merge conflicts. The agent gets one message per batch, once it is idle, and is asked to weigh
+merge conflicts. The agent gets one message per batch and is asked to weigh
 feedback against its own changes and judgment before fixing and pushing.
 
 ```
@@ -52,9 +52,10 @@ and sends to that worktree's chat. With several chats there, the most recently a
 | A comment on the PR | Yes |
 | A bare approval, or a bot review with only a summary | No |
 
-- **When.** A message goes once the chat has been done for 8 seconds; a busy chat, or one
-  waiting on you, is never interrupted. A failed check waits up to a minute for others to fail
-  with it, less once nothing else is running. Reviews and comments wait 15 seconds for others.
+- **When.** Once a batch is ready, it is sent straight to the worktree's chat; if the chat is
+  busy, Orca queues the message behind its current turn. A failed check waits up to a minute
+  for others to fail with it, less once nothing else is running. Reviews and comments wait
+  15 seconds for others.
 - **Out of date.** A failure is dropped unsent if the agent has pushed since, or the check passed on
   a re-run; a conflict, once it's resolved; everything queued, when the PR merges or closes.
 - **Who reaches the agent.** People with write access (owner, member, collaborator), and code review

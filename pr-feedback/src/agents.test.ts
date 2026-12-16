@@ -3,14 +3,14 @@ import { test } from 'node:test'
 import { pickChat, WorkSpells } from './agents.ts'
 import type { Agent } from './orcaCli.ts'
 
-test('feedback goes to the most recently active chat in the worktree', () => {
+test('feedback goes to the most recently active chat in the worktree regardless of state', () => {
   const agents: Agent[] = [
     { kind: 'chat', sessionId: 'old', state: 'done', worktreeId: 'wt', updatedAt: 1 },
-    { kind: 'chat', sessionId: 'new', state: 'done', worktreeId: 'wt', updatedAt: 2 },
+    { kind: 'chat', sessionId: 'busy', state: 'working', worktreeId: 'wt', updatedAt: 2 },
     { kind: 'chat', sessionId: 'other', state: 'done', worktreeId: 'elsewhere', updatedAt: 3 },
     { kind: 'terminal', state: 'done', worktreeId: 'wt' }
   ]
-  assert.equal(pickChat(agents, 'wt')?.sessionId, 'new')
+  assert.equal(pickChat(agents, 'wt')?.sessionId, 'busy')
   assert.equal(pickChat(agents, 'none'), undefined)
 })
 

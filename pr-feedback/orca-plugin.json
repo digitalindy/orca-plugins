@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "pr-feedback",
   "name": "PR Feedback",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Sends failed checks, reviews, comments and merge conflicts on your pull requests to the chat agent in the PR's worktree.",
   "license": "MIT",
   "engines": {
