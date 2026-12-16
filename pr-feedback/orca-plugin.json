@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "pr-feedback",
   "name": "PR Feedback",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Sends failed checks, reviews, comments and merge conflicts on your pull requests to the chat agent in the PR's worktree.",
   "license": "MIT",
   "engines": {
@@ -94,7 +94,7 @@
         "title": "Instructions for failed checks",
         "type": "string",
         "multiline": true,
-        "default": "Read the failing logs, fix the cause, and push the fix."
+        "default": "Read the failing logs. Only fix and push if you identify the failure as relating to your changes. When in doubt, do nothing and ask the user."
       },
       {
         "key": "instructionsConflict",
@@ -109,14 +109,14 @@
         "title": "Instructions for reviews",
         "type": "string",
         "multiline": true,
-        "default": "Address this review feedback, then push."
+        "default": "You wrote the code and are the authority on correctness. Consider this review feedback and decide whether to make any changes. If so, implement the fixes and address all changes in one push; otherwise no action is needed."
       },
       {
         "key": "instructionsComment",
         "title": "Instructions for comments",
         "type": "string",
         "multiline": true,
-        "default": "If the comment asks for a change, make it and push. Otherwise no action is needed."
+        "default": "You wrote the code and are the authority on correctness. Consider this feedback and decide whether to make any changes. If so, implement the fixes and address all changes in one push; otherwise no action is needed."
       }
     ]
   }
