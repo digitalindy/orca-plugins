@@ -97,6 +97,6 @@ export function buildPrompt(events: FeedbackEvent[], snap: Snapshot, config: Con
   if (text.length <= MAX_PROMPT_CHARS) {
     return text
   }
-  const tail = `\n…[message cut; read the rest on the PR: ${snap.url}]`
+  const tail = `\n…[message cut; read the rest on the PR: ${snap.url}]\n</pr-feedback>`
   return text.slice(0, MAX_PROMPT_CHARS - tail.length).trimEnd() + tail
 }
