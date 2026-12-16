@@ -15,6 +15,22 @@
       "description": "Sends failed checks, reviews, comments and merge conflicts on your pull requests to the chat agent in the PR's worktree.",
       "releases": [
         {
+          "version": "0.1.1",
+          "commit": "98ba68968175221dd67073859212bf571b98e4f9",
+          "contentHash": "0e74abf6d44af45f638a4c08fa2f00e3e59afbfd2aab5c637bace5aa4a44fc04",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.248",
+          "name": "PR Feedback",
+          "license": "MIT",
+          "repository": "https://github.com/digitalindy/orca-plugins",
+          "updatedAt": "2026-12-15",
+          "contributes": [
+            { "kind": "commands", "name": "PR Feedback: Check pull requests now" },
+            { "kind": "statusBarItems", "name": "PR feedback" }
+          ],
+          "capabilities": ["storage:own", "settings:own"]
+        },
+        {
           "version": "0.1.0",
           "commit": "cf01b51b5d3718e1362764c4a2d3d11b0bdcfda4",
           "contentHash": "7f8dfff85704499e45f5da11d740404f6bcb775c562c350106091e7dcd7057ad",
