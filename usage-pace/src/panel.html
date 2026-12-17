@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Usage++</title>
+    <link rel="stylesheet" href="./panel.css" />
+  </head>
+  <body>
+    <header>
+      <nav aria-label="View">
+        <button id="providers" aria-pressed="true">Providers</button>
+        <button id="resets" aria-pressed="false">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="2"/>
+            <path d="M7 3v4m10-4v4M3 10h18M8 15h2"/>
+          </svg>
+          Resets
+        </button>
+      </nav>
+      <button id="refresh" aria-label="Refresh usage" title="Refresh usage from Orca">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 3v6h-6M3 21v-6h6M3 9a9 9 0 0 1 15-4l3 4M21 15a9 9 0 0 1-15 4l-3-4"/>
+        </svg>
+      </button>
+    </header>
+    <div id="notice" role="status">Reading limits from Orca…</div>
+    <main></main>
+    <script type="module" src="./panel.ts"></script>
+  </body>
+</html>

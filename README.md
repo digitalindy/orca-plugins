@@ -6,6 +6,7 @@ Plugins for [Orca](https://github.com/stablyai/orca), published through the cata
 | Plugin | Install id | |
 | --- | --- | --- |
 | [PR Feedback](pr-feedback/) | `digitalindy.pr-feedback` | Sends failed checks, reviews, comments and merge conflicts on your PRs to the chat agent in the PR's worktree. |
+| [Usage++](usage-pace/) | `local.usage-pace` (local only) | Compares provider usage with an even pace and lists upcoming resets in the right sidebar. |
 
 ## Install
 

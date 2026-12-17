@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 2,
+  "id": "usage-pace",
+  "name": "Usage++",
+  "version": "0.1.0",
+  "description": "Compare provider quotas with a steady pace and see upcoming resets in the right sidebar.",
+  "license": "MIT",
+  "engines": { "orca": ">=1.4.312" },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "usage-pace",
+        "title": "Usage++",
+        "icon": "gauge",
+        "entry": "src/panel.html",
+        "ui": "html"
+      }
+    ]
+  }
+}
