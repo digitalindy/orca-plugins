@@ -1,8 +1,8 @@
 # PR Feedback for Orca
 
 Sends what happens on your pull requests to the chat agent working in the PR's Orca worktree:
-failed checks with their log commands, reviews with their inline comments, PR comments, and
-merge conflicts. The agent gets one message per batch and is asked to weigh
+failed checks with their log commands, reviews with their inline comments, PR comments,
+merge conflicts, and merge events. The agent gets one message per batch and is asked to weigh
 feedback against its own changes and judgment before fixing and pushing.
 
 ```
@@ -52,14 +52,15 @@ and sends to that worktree's chat. With several chats there, the most recently a
 | Merge conflict with the base branch | Once per commit |
 | A review with inline comments, a change request, or a human review with a body | Yes |
 | A comment on the PR | Yes |
+| Pull request merged into the base branch | Once when merged |
 | A bare approval, or a bot review with only a summary | No |
 
 - **When.** Once a batch is ready, it is sent straight to the worktree's chat; if the chat is
   busy, Orca queues the message behind its current turn. A failed check waits up to a minute
   for others to fail with it, less once nothing else is running. Reviews and comments wait
-  15 seconds for others.
+  15 seconds for others so comments found in the same window batch into one message.
 - **Out of date.** A failure is dropped unsent if the agent has pushed since, or the check passed on
-  a re-run; a conflict, once it's resolved; everything queued, when the PR merges or closes.
+  a re-run; a conflict, once it's resolved; earlier pending events, when the PR merges or closes.
 - **Who reaches the agent.** People with write access (owner, member, collaborator), and code review
   bots. Bot comments (deploy previews, issue links) and strangers' comments are not sent.
 - **Your own comments** are sent, since commenting on your PR is a way to steer the agent. The agent

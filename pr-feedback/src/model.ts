@@ -72,6 +72,8 @@ export type Review = z.infer<typeof ReviewSchema>
 export type Snapshot = {
   /** `owner/name` of the base repository. */
   repo: string
+  /** `owner/name` of the repository its branch is in; falls back to `repo` if a fork was deleted. */
+  headRepo: string
   number: number
   title: string
   url: string
@@ -80,6 +82,7 @@ export type Snapshot = {
   headSha: string
   baseRef: string
   mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN'
+  mergedBy: string | null
   /** The gh login, which the agents post as too. */
   viewer: string
   checks: Check[]
@@ -101,7 +104,8 @@ export const FeedbackEventSchema = z.discriminatedUnion('kind', [
   EventBaseSchema.extend({ kind: z.literal('ci'), sha: z.string(), check: CheckSchema }),
   EventBaseSchema.extend({ kind: z.literal('conflict'), sha: z.string() }),
   EventBaseSchema.extend({ kind: z.literal('review'), review: ReviewSchema }),
-  EventBaseSchema.extend({ kind: z.literal('comment'), comment: CommentSchema })
+  EventBaseSchema.extend({ kind: z.literal('comment'), comment: CommentSchema }),
+  EventBaseSchema.extend({ kind: z.literal('merged'), baseRef: z.string(), mergedBy: z.string().nullable() })
 ])
 export type FeedbackEvent = z.infer<typeof FeedbackEventSchema>
 
@@ -111,9 +115,11 @@ export const PrStateSchema = z.object({
   baselined: z.boolean(),
   seenReviews: z.array(z.number().int()),
   seenComments: z.array(z.number().int()),
-  /** Ids of every CI and conflict event ever found, so each is found once per commit. */
+  /** Ids of every CI, conflict and merge event ever found, so each is found once. */
   handled: z.array(z.string()),
-  queue: z.array(FeedbackEventSchema)
+  queue: z.array(FeedbackEventSchema),
+  /** Worktree that tracked this PR, so a merge still knows its worktree if the PR leaves open search. */
+  worktreeId: z.string().optional()
 })
 export type PrState = z.infer<typeof PrStateSchema>
 

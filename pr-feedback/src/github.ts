@@ -63,6 +63,8 @@ query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       number title url state headRefName headRefOid baseRefName mergeable
+      headRepository { nameWithOwner }
+      mergedBy { login }
       commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
         __typename
         ... on CheckRun {
@@ -133,6 +135,8 @@ const PullRequestSchema = z.object({
         headRefOid: z.string(),
         baseRefName: z.string(),
         mergeable: z.enum(['MERGEABLE', 'CONFLICTING', 'UNKNOWN']),
+        headRepository: z.object({ nameWithOwner: z.string() }).nullable(),
+        mergedBy: z.object({ login: z.string() }).nullable(),
         commits: z.object({
           nodes: z.array(
             z.object({
@@ -318,6 +322,7 @@ export async function fetchSnapshot(repo: string, number: number): Promise<Snaps
   }))
   return {
     repo,
+    headRepo: pr.headRepository?.nameWithOwner ?? repo,
     number: pr.number,
     title: pr.title,
     url: pr.url,
@@ -326,6 +331,7 @@ export async function fetchSnapshot(repo: string, number: number): Promise<Snaps
     headSha: pr.headRefOid,
     baseRef: pr.baseRefName,
     mergeable: pr.mergeable,
+    mergedBy: pr.mergedBy?.login ?? null,
     viewer: viewer.login,
     checks: newestPerKey(checks),
     comments,

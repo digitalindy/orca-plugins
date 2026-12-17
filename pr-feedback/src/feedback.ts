@@ -143,61 +143,77 @@ export function detect(state: PrState, snap: Snapshot, config: Config, now: numb
       }
       triage(event, config.forwardConflicts ? { send: true } : { send: false, reason: 'merge conflicts are off' })
     }
-  }
 
-  const batchUntil = now + config.batchSeconds * 1000
+    const batchUntil = now + config.batchSeconds * 1000
 
-  for (const review of snap.reviews) {
-    // A pending review is a draft; it is seen once submitted.
-    if (review.state === 'PENDING' || seenReviews.has(review.id)) {
-      continue
+    for (const review of snap.reviews) {
+      // A pending review is a draft; it is seen once submitted.
+      if (review.state === 'PENDING' || seenReviews.has(review.id)) {
+        continue
+      }
+      seenReviews.add(review.id)
+      if (first) {
+        continue
+      }
+      const event: FeedbackEvent = {
+        kind: 'review',
+        id: `review:${review.id}`,
+        title: reviewTitle(review),
+        at: now,
+        readyAt: batchUntil,
+        review
+      }
+      if (!reviewActionable(review)) {
+        triage(event, { send: false, reason: 'nothing to act on' })
+        continue
+      }
+      const verdict: Verdict = config.forwardReviews
+        ? authorVerdict(review, 'review', snap, config, wasWorking)
+        : { send: false, reason: 'reviews are off' }
+      triage(event, verdict)
     }
-    seenReviews.add(review.id)
-    if (first) {
-      continue
-    }
-    const event: FeedbackEvent = {
-      kind: 'review',
-      id: `review:${review.id}`,
-      title: reviewTitle(review),
-      at: now,
-      readyAt: batchUntil,
-      review
-    }
-    if (!reviewActionable(review)) {
-      triage(event, { send: false, reason: 'nothing to act on' })
-      continue
-    }
-    const verdict: Verdict = config.forwardReviews
-      ? authorVerdict(review, 'review', snap, config, wasWorking)
-      : { send: false, reason: 'reviews are off' }
-    triage(event, verdict)
-  }
 
-  for (const comment of snap.comments) {
-    if (seenComments.has(comment.id)) {
-      continue
+    for (const comment of snap.comments) {
+      if (seenComments.has(comment.id)) {
+        continue
+      }
+      seenComments.add(comment.id)
+      if (first) {
+        continue
+      }
+      const event: FeedbackEvent = {
+        kind: 'comment',
+        id: `comment:${comment.id}`,
+        title: `${comment.author} commented`,
+        at: now,
+        readyAt: batchUntil,
+        comment
+      }
+      const verdict: Verdict = config.forwardComments
+        ? authorVerdict(comment, 'comment', snap, config, wasWorking)
+        : { send: false, reason: 'comments are off' }
+      triage(event, verdict)
     }
-    seenComments.add(comment.id)
-    if (first) {
-      continue
+  } else if (snap.state === 'MERGED' && state.baselined) {
+    const mergedId = 'merged'
+    if (!handled.has(mergedId)) {
+      handled.add(mergedId)
+      const event: FeedbackEvent = {
+        kind: 'merged',
+        id: mergedId,
+        title: `Merged into ${snap.baseRef}`,
+        at: now,
+        readyAt: now,
+        baseRef: snap.baseRef,
+        mergedBy: snap.mergedBy
+      }
+      triage(event, config.forwardMerges ? { send: true } : { send: false, reason: 'merge events are off' })
     }
-    const event: FeedbackEvent = {
-      kind: 'comment',
-      id: `comment:${comment.id}`,
-      title: `${comment.author} commented`,
-      at: now,
-      readyAt: batchUntil,
-      comment
-    }
-    const verdict: Verdict = config.forwardComments
-      ? authorVerdict(comment, 'comment', snap, config, wasWorking)
-      : { send: false, reason: 'comments are off' }
-    triage(event, verdict)
   }
 
   return {
     state: {
+      ...(state.worktreeId === undefined ? {} : { worktreeId: state.worktreeId }),
       baselined: true,
       seenReviews: [...seenReviews],
       seenComments: [...seenComments],
@@ -224,7 +240,17 @@ export type Readiness = {
 export function readiness(queue: FeedbackEvent[], snap: Snapshot, config: Config, now: number): Readiness {
   const result: Readiness = { send: [], wait: [], dropped: [] }
   if (snap.state !== 'OPEN') {
-    result.dropped = queue.map((event) => ({ event, reason: `PR ${snap.state.toLowerCase()}` }))
+    for (const event of queue) {
+      if (event.kind === 'merged' && snap.state === 'MERGED') {
+        if (config.forwardMerges) {
+          result.send.push(event)
+        } else {
+          result.dropped.push({ event, reason: 'merge events are off' })
+        }
+      } else {
+        result.dropped.push({ event, reason: `PR ${snap.state.toLowerCase()}` })
+      }
+    }
     return result
   }
   const checks = watchedChecks(snap, config)
@@ -263,6 +289,10 @@ export function readiness(queue: FeedbackEvent[], snap: Snapshot, config: Config
         } else {
           result.wait.push(event)
         }
+        break
+      }
+      case 'merged': {
+        result.dropped.push({ event, reason: 'PR reopened' })
         break
       }
       default: {

@@ -60,6 +60,7 @@ function ciSection(events: Extract<FeedbackEvent, { kind: 'ci' }>[], config: Con
 export function buildPrompt(events: FeedbackEvent[], snap: Snapshot, config: Config): string {
   const ci = events.filter((event) => event.kind === 'ci')
   const conflict = events.some((event) => event.kind === 'conflict')
+  const merged = events.find((event) => event.kind === 'merged')
   const reviews = events.flatMap((event) => (event.kind === 'review' ? [event.review] : []))
   const comments = events.flatMap((event) => (event.kind === 'comment' ? [event.comment] : []))
 
@@ -73,6 +74,13 @@ export function buildPrompt(events: FeedbackEvent[], snap: Snapshot, config: Con
     ci: ciSection(ci, config),
     conflict: conflict
       ? { base: snap.baseRef, instructions: config.instructionsConflict.replaceAll('{base}', snap.baseRef) }
+      : null,
+    merged: merged
+      ? {
+          base: merged.baseRef,
+          by: merged.mergedBy ?? '',
+          instructions: config.instructionsMerge.replaceAll('{base}', merged.baseRef)
+        }
       : null,
     reviews: reviews.map((review) => ({
       author: review.author,

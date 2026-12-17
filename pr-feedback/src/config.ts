@@ -17,6 +17,7 @@ export const ConfigSchema = z.object({
   forwardConflicts: z.boolean(),
   forwardReviews: z.boolean(),
   forwardComments: z.boolean(),
+  forwardMerges: z.boolean(),
   ignoreChecks: z.string().transform(commaList),
   ignoreAuthors: z.string().transform(commaList),
   botReviews: z.boolean(),
@@ -25,7 +26,8 @@ export const ConfigSchema = z.object({
   instructionsCi: z.string(),
   instructionsConflict: z.string(),
   instructionsReview: z.string(),
-  instructionsComment: z.string()
+  instructionsComment: z.string(),
+  instructionsMerge: z.string()
 })
 export type Config = z.infer<typeof ConfigSchema>
 

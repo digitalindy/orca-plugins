@@ -27,6 +27,31 @@ function headKey(remote: string, branch: string): string {
   return `${remote.toLowerCase()}#${branch}`
 }
 
+function parsePrKey(key: string): { repo: string; number: number } | null {
+  const hash = key.lastIndexOf('#')
+  if (hash <= 0) {
+    return null
+  }
+  const number = Number(key.slice(hash + 1))
+  if (!Number.isInteger(number) || number <= 0) {
+    return null
+  }
+  return { repo: key.slice(0, hash), number }
+}
+
+function resolveWorktree(
+  snap: Snapshot,
+  worktreeId: string | undefined,
+  worktreeById: Map<string, Worktree>,
+  worktreeByHead: Map<string, Worktree>
+): Worktree | undefined {
+  const byId = worktreeId === undefined ? undefined : worktreeById.get(worktreeId)
+  if (byId !== undefined && byId.branch === snap.headRef) {
+    return byId
+  }
+  return worktreeByHead.get(headKey(`github.com/${snap.headRepo}`, snap.headRef))
+}
+
 /** Watches your open PRs that have an Orca worktree and sends their feedback to the chat there. */
 export class Watcher {
   private readonly spells = new WorkSpells()
@@ -90,7 +115,9 @@ export class Watcher {
   private async poll(config: Config, now: number): Promise<void> {
     const [remotes, worktrees, open] = await Promise.all([listRepoRemotes(), listWorktrees(), fetchOpenPullRequests()])
     const worktreeByHead = new Map<string, Worktree>()
+    const worktreeById = new Map<string, Worktree>()
     for (const worktree of worktrees) {
+      worktreeById.set(worktree.id, worktree)
       const remote = remotes.get(worktree.repoId)
       if (remote !== undefined) {
         worktreeByHead.set(headKey(remote, worktree.branch), worktree)
@@ -105,35 +132,93 @@ export class Watcher {
       }
       const key = `${pr.repo}#${pr.number}`
       const snap = await this.withCancelReasons(await fetchSnapshot(pr.repo, pr.number))
-      const previous = this.tracked.get(key)?.state ?? (await this.load(key))
-      const found = detect(previous, snap, config, now, (at) => this.spells.wasWorking(worktree.id, at, now))
-      for (const event of found.queued) {
-        this.orca.log(`${key} queued: ${event.title}`)
-      }
-      for (const skip of found.skipped) {
-        this.orca.log(`${key} not sent: ${skip.title} (${skip.reason})`)
-      }
-      await this.save(key, found.state)
-      this.tracked.set(key, { snap, worktree, state: found.state })
+      await this.recordSnapshot(key, snap, worktree, config, now)
       watched.add(key)
     }
 
-    // A PR that merged, closed or lost its worktree; seen again, it starts over from its current state.
-    for (const key of this.tracked.keys()) {
-      if (!watched.has(key)) {
-        this.tracked.delete(key)
+    const storedKeys = (await this.orca.storage.keys())
+      .filter((storageKey) => storageKey.startsWith(STORAGE_PREFIX))
+      .map((storageKey) => storageKey.slice(STORAGE_PREFIX.length))
+    const missingKeys = new Set([...this.tracked.keys(), ...storedKeys].filter((key) => !watched.has(key)))
+
+    for (const key of missingKeys) {
+      const status = await this.handleMissing(key, config, now, worktreeById, worktreeByHead)
+      if (status === 'open') {
+        watched.add(key)
+      } else if (status === 'drop') {
+        await this.forget(key)
       }
     }
-    const watching = [...this.tracked].map(([key, entry]) => `${key} in ${entry.worktree.name}`).join(', ')
+
+    const watching = [...this.tracked]
+      .filter(([key]) => watched.has(key))
+      .map(([key, entry]) => `${key} in ${entry.worktree.name}`)
+      .join(', ')
     if (watching !== this.watching) {
       this.watching = watching
       this.orca.log(`watching ${watching === '' ? 'no PRs' : watching}`)
     }
-    for (const storageKey of await this.orca.storage.keys()) {
-      if (storageKey.startsWith(STORAGE_PREFIX) && !watched.has(storageKey.slice(STORAGE_PREFIX.length))) {
-        await this.orca.storage.delete(storageKey)
-      }
+  }
+
+  private async recordSnapshot(
+    key: string,
+    snap: Snapshot,
+    worktree: Worktree,
+    config: Config,
+    now: number
+  ): Promise<PrState> {
+    const previous = this.tracked.get(key)?.state ?? (await this.load(key))
+    const found = detect(previous, snap, config, now, (at) => this.spells.wasWorking(worktree.id, at, now))
+    for (const event of found.queued) {
+      this.orca.log(`${key} queued: ${event.title}`)
     }
+    for (const skip of found.skipped) {
+      this.orca.log(`${key} not sent: ${skip.title} (${skip.reason})`)
+    }
+    const state: PrState = { ...found.state, worktreeId: worktree.id }
+    await this.save(key, state)
+    this.tracked.set(key, { snap, worktree, state })
+    return state
+  }
+
+  private async handleMissing(
+    key: string,
+    config: Config,
+    now: number,
+    worktreeById: Map<string, Worktree>,
+    worktreeByHead: Map<string, Worktree>
+  ): Promise<'open' | 'hold' | 'drop'> {
+    if (!config.forwardMerges) {
+      return 'drop'
+    }
+    const parsed = parsePrKey(key)
+    if (parsed === null) {
+      return 'drop'
+    }
+    const tracked = this.tracked.get(key)
+    const previous = tracked?.state ?? (await this.load(key))
+    if (previous.worktreeId !== undefined && !worktreeById.has(previous.worktreeId)) {
+      return 'drop'
+    }
+    const snap =
+      tracked?.snap.state === 'MERGED'
+        ? tracked.snap
+        : await this.withCancelReasons(await fetchSnapshot(parsed.repo, parsed.number))
+    const worktree = resolveWorktree(snap, previous.worktreeId, worktreeById, worktreeByHead)
+    if (worktree === undefined) {
+      return 'drop'
+    }
+    if (snap.state === 'CLOSED') {
+      for (const { event, reason } of readiness(previous.queue, snap, config, now).dropped) {
+        this.orca.log(`${key} dropped: ${event.title} (${reason})`)
+      }
+      return 'drop'
+    }
+    const state = await this.recordSnapshot(key, snap, worktree, config, now)
+    if (snap.state === 'OPEN') {
+      return 'open'
+    }
+    return state.queue.length > 0 ? 'hold' : 'drop'
   }
 
   private async withCancelReasons(snap: Snapshot): Promise<Snapshot> {
@@ -164,9 +249,13 @@ export class Watcher {
         this.orca.log(`${key} dropped: ${event.title} (${reason})`)
       }
       if (send.length === 0) {
-        this.holds.set(key, 'settling')
-        if (dropped.length > 0) {
-          await this.update(key, entry, wait)
+        if (entry.snap.state !== 'OPEN' && wait.length === 0) {
+          await this.forget(key)
+        } else {
+          this.holds.set(key, 'settling')
+          if (dropped.length > 0) {
+            await this.update(key, entry, wait)
+          }
         }
         continue
       }
@@ -182,8 +271,17 @@ export class Watcher {
       this.spells.start(entry.worktree.id, now)
       this.lastSent = { pr: key, at: now }
       this.orca.log(`${key} sent to ${entry.worktree.name}: ${send.map((event) => event.title).join('; ')}`)
-      await this.update(key, entry, wait)
+      if (entry.snap.state !== 'OPEN' && wait.length === 0) {
+        await this.forget(key)
+      } else {
+        await this.update(key, entry, wait)
+      }
     }
+  }
+
+  private async forget(key: string): Promise<void> {
+    this.tracked.delete(key)
+    await this.orca.storage.delete(STORAGE_PREFIX + key)
   }
 
   private async update(key: string, entry: Tracked, queue: PrState['queue']): Promise<void> {

@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "pr-feedback",
   "name": "PR Feedback",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Sends failed checks, reviews, comments and merge conflicts on your pull requests to the chat agent in the PR's worktree.",
   "license": "MIT",
   "engines": {
@@ -51,6 +51,7 @@
       { "key": "forwardConflicts", "title": "Send merge conflicts", "type": "boolean", "default": true },
       { "key": "forwardReviews", "title": "Send reviews", "type": "boolean", "default": true },
       { "key": "forwardComments", "title": "Send comments", "type": "boolean", "default": true },
+      { "key": "forwardMerges", "title": "Send merge events", "type": "boolean", "default": true },
       {
         "key": "ignoreChecks",
         "title": "Checks to ignore",
@@ -117,6 +118,14 @@
         "type": "string",
         "multiline": true,
         "default": "You wrote the code and are the authority on correctness. Consider this feedback and decide whether to make any changes. If so, implement the fixes and address all changes in one push; otherwise no action is needed."
+      },
+      {
+        "key": "instructionsMerge",
+        "title": "Instructions for merged pull requests",
+        "description": "{base} is replaced with the base branch.",
+        "type": "string",
+        "multiline": true,
+        "default": "No further changes or pushes are needed on this branch."
       }
     ]
   }

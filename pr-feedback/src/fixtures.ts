@@ -11,6 +11,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     forwardConflicts: true,
     forwardReviews: true,
     forwardComments: true,
+    forwardMerges: true,
     ignoreChecks: [],
     ignoreAuthors: [],
     botReviews: true,
@@ -20,6 +21,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     instructionsConflict: 'Merge {base}.',
     instructionsReview: 'Address the review.',
     instructionsComment: 'Answer the comment.',
+    instructionsMerge: 'Merged into {base}.',
     ...overrides
   }
 }
@@ -71,6 +73,7 @@ export function review(id: number, author: string, overrides: Partial<Review> = 
 export function snapshot(overrides: Partial<Snapshot> = {}): Snapshot {
   return {
     repo: 'acme/app',
+    headRepo: 'acme/app',
     number: 7,
     title: 'Add the thing',
     url: 'https://github.com/acme/app/pull/7',
@@ -79,6 +82,7 @@ export function snapshot(overrides: Partial<Snapshot> = {}): Snapshot {
     headSha: 'aaaaaaa1111111',
     baseRef: 'main',
     mergeable: 'MERGEABLE',
+    mergedBy: null,
     viewer: 'me',
     checks: [],
     comments: [],

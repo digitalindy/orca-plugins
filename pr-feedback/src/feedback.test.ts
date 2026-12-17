@@ -177,11 +177,31 @@ describe('reviews and comments', () => {
   })
 })
 
-test('a merged PR drops what is still queued', () => {
+test('a merged PR drops stale queued items and sends a merge event once when enabled', () => {
   const { state } = detect(baselined(), snapshot({ comments: [comment(1, 'dana')] }), testConfig(), 0, notWorking)
-  const result = readiness(state.queue, snapshot({ state: 'MERGED' }), testConfig(), 0)
+  const merged = snapshot({ state: 'MERGED', mergedBy: 'dana' })
+  const found = detect(state, merged, testConfig(), 1, notWorking)
   assert.deepEqual(
-    result.dropped.map((drop) => drop.reason),
+    found.queued.map((event) => event.kind),
+    ['merged']
+  )
+  assert.equal(detect(found.state, merged, testConfig(), 2, notWorking).queued.length, 0)
+
+  const ready = readiness(found.state.queue, merged, testConfig(), 2)
+  assert.deepEqual(
+    ready.send.map((event) => event.kind),
+    ['merged']
+  )
+  assert.deepEqual(
+    ready.dropped.map((drop) => drop.reason),
     ['PR merged']
   )
+
+  const disabled = detect(state, merged, testConfig({ forwardMerges: false }), 1, notWorking)
+  assert.equal(disabled.queued.length, 0)
+  assert.deepEqual(
+    disabled.skipped.map((skip) => skip.reason),
+    ['merge events are off']
+  )
+  assert.equal(detect(emptyPrState(), merged, testConfig(), 1, notWorking).queued.length, 0)
 })

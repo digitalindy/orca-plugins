@@ -25,6 +25,13 @@ The branch has merge conflicts with {{conflict.base}}.
 {{conflict.instructions}}
 {{/if}}
 {{/if}}
+{{#if merged}}
+
+The pull request was merged into {{merged.base}}{{#if merged.by}} by {{merged.by}}{{/if}}.
+{{#if merged.instructions}}
+{{merged.instructions}}
+{{/if}}
+{{/if}}
 {{#each reviews}}
 
 Review: {{author}} {{verb}}: {{url}}
