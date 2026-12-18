@@ -1,5 +1,5 @@
 import { calendarDays, localDay, monthStart } from './calendar.ts'
-import { countdown, pace, percent, runsOut, schedule, stale } from './pace.ts'
+import { clockAngles, countdown, pace, percent, runsOut, schedule, stale } from './pace.ts'
 import type { Limit, Provider, Usage } from './protocol.ts'
 
 const main = document.querySelector('main')!
@@ -200,10 +200,108 @@ function calendar(events: ReturnType<typeof schedule>, now: number) {
   return section
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg'
+const HOUR_MS = 60 * 60_000
+
+function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}) {
+  const node = document.createElementNS(SVG_NS, tag)
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value))
+  return node
+}
+
+function polar(cx: number, cy: number, radius: number, angleDeg: number) {
+  const rad = (angleDeg - 90) * Math.PI / 180
+  return { x: +(cx + radius * Math.cos(rad)).toFixed(2), y: +(cy + radius * Math.sin(rad)).toFixed(2) }
+}
+
+function resetRow(reset: number, provider: Provider, labels: string[], now: number) {
+  const entry = element('article')
+  const times = element('div', 'times')
+  times.append(timestamp(reset, clock.format(reset)), span('in ' + countdown(reset - now), 'muted'))
+  const body = element('div', 'event')
+  const title = element('div', 'event-name')
+  title.append(mark(provider), element('strong', '', provider.name))
+  if (stale(provider, now)) title.append(span('Cached', 'over'))
+  body.append(title, element('div', 'muted', labels.join(', ')))
+  entry.append(times, body)
+  return entry
+}
+
+function analogClock(events: ReturnType<typeof schedule>, now: number) {
+  const cx = 56
+  const cy = 56
+  const track = 39
+  const face = svg('svg', { class: 'analog-clock', viewBox: '0 0 112 112', 'aria-hidden': 'true' })
+  face.append(svg('circle', { class: 'clock-dial', cx, cy, r: 52 }))
+
+  for (let i = 0; i < 12; i++) {
+    const angle = i * 30
+    const inner = polar(cx, cy, i % 3 === 0 ? 44 : 46, angle)
+    const outer = polar(cx, cy, 49, angle)
+    face.append(svg('line', {
+      class: i % 3 === 0 ? 'clock-tick major' : 'clock-tick',
+      x1: inner.x, y1: inner.y, x2: outer.x, y2: outer.y
+    }))
+  }
+
+  const nowAngles = clockAngles(now)
+  const soonest = events[0]
+  if (soonest && soonest.reset - now <= 12 * HOUR_MS) {
+    const sweep = Math.min(359.5, Math.max(1, ((soonest.reset - now) / (12 * HOUR_MS)) * 360))
+    const start = polar(cx, cy, track, nowAngles.hour)
+    const end = polar(cx, cy, track, nowAngles.hour + sweep)
+    const large = sweep > 180 ? 1 : 0
+    face.append(
+      svg('path', {
+        class: 'clock-wedge',
+        d: `M ${cx} ${cy} L ${start.x} ${start.y} A ${track} ${track} 0 ${large} 1 ${end.x} ${end.y} Z`
+      }),
+      svg('path', {
+        class: 'clock-arc',
+        d: `M ${start.x} ${start.y} A ${track} ${track} 0 ${large} 1 ${end.x} ${end.y}`
+      })
+    )
+  }
+
+  const minuteEnd = polar(cx, cy, 35, nowAngles.minute)
+  const hourEnd = polar(cx, cy, 23, nowAngles.hour)
+  face.append(
+    svg('line', { class: 'clock-hand minute', x1: cx, y1: cy, x2: minuteEnd.x, y2: minuteEnd.y }),
+    svg('line', { class: 'clock-hand hour', x1: cx, y1: cy, x2: hourEnd.x, y2: hourEnd.y }),
+    svg('circle', { class: 'clock-center', cx, cy, r: 2.8 })
+  )
+
+  for (const event of events) {
+    const pin = polar(cx, cy, track, clockAngles(event.reset).hour)
+    const marker = svg('circle', { class: 'clock-marker', 'data-provider': event.provider.id, cx: pin.x, cy: pin.y, r: 4.2 })
+    marker.append(svg('title'))
+    marker.firstChild!.textContent = `${event.provider.name} · ${event.labels.join(', ')} · ${clock.format(event.reset)}`
+    face.append(marker)
+  }
+  return face
+}
+
+function sessionClock(events: ReturnType<typeof schedule>, now: number) {
+  const section = element('section', 'session-clock')
+  section.setAttribute('aria-label', 'Session resets')
+  const list = element('div', 'session-list')
+  const heading = element('div', 'session-heading')
+  heading.append(element('strong', '', 'Session resets'), span(clock.format(now), 'muted'))
+  list.append(heading)
+  if (events.length) {
+    for (const { reset, provider, labels } of events) list.append(resetRow(reset, provider, labels, now))
+  } else {
+    list.append(element('div', 'muted session-empty', 'No active session reset'))
+  }
+  section.append(analogClock(events, now), list)
+  return section
+}
+
 function resetView(data: Usage, now: number) {
-  const events = schedule(data.providers, now)
+  const sessionEvents = schedule(data.providers, now, 'session')
+  const events = schedule(data.providers, now, 'multiday')
   if (!events.some(event => localDay(event.reset) === selectedDay)) selectedDay = null
-  main.append(calendar(events, now))
+  main.append(sessionClock(sessionEvents, now), calendar(events, now))
   let lastDay: number | null = null
   for (const { reset, provider, labels } of events) {
     const key = localDay(reset)
@@ -224,17 +322,9 @@ function resetView(data: Usage, now: number) {
       main.append(heading)
       lastDay = key
     }
-    const entry = element('article')
-    const times = element('div', 'times')
-    times.append(timestamp(reset, clock.format(reset)), span('in ' + countdown(reset - now), 'muted'))
-    const body = element('div', 'event')
-    const title = element('div', 'event-name')
-    title.append(mark(provider), element('strong', '', provider.name))
-    if (stale(provider, now)) title.append(span('Cached', 'over'))
-    body.append(title, element('div', 'muted', labels.join(', ')))
-    entry.append(times, body)
-    main.append(entry)
+    main.append(resetRow(reset, provider, labels, now))
   }
+  if (selectedDay === null && !events.length) main.append(element('p', 'note', 'No upcoming multi-day resets.'))
   if (selectedDay !== null) return
   const missing = data.providers.flatMap(p => p.limits.filter(row => !row.reset || row.reset <= now)
     .map(row => p.name + ' · ' + row.label))

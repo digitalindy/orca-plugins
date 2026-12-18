@@ -1,5 +1,5 @@
 import { assert, test } from 'orca/testing'
-import { countdown, pace, percent, runsOut, schedule, stale } from './pace.ts'
+import { clockAngles, countdown, isSessionLimit, pace, percent, runsOut, schedule, stale } from './pace.ts'
 import type { Limit, Provider } from './protocol.ts'
 
 const minute = 60_000
@@ -48,6 +48,23 @@ test('sorts imminent resets, grouping only simultaneous limits on the same provi
   assert.deepEqual(events.map(event => [event.provider.name, event.labels]), [
     ['Claude', ['Soon']], ['Claude', ['5h session', 'Another limit']], ['Codex', ['5h session']]
   ])
+})
+
+test('splits sub-day session resets from multi-day resets and computes clock angles', () => {
+  const weekly: Limit = { label: 'Weekly', used: 20, minutes: 7 * 1440, reset: now + 3 * 1440 * minute, resetDescription: null }
+  const daily: Limit = { label: 'Daily', used: 10, minutes: 1440, reset: now + 1440 * minute, resetDescription: null }
+  const unknown: Limit = { label: 'Ad hoc', used: 5, minutes: null, reset: now + 120 * minute, resetDescription: null }
+  const mixed = { ...provider, limits: [row, weekly, daily, unknown] }
+  assert.equal(isSessionLimit(row), true)
+  assert.equal(isSessionLimit(daily), false)
+  assert.equal(isSessionLimit(unknown), false)
+  assert.deepEqual(schedule([mixed], now, 'session').map(event => event.labels), [['5h session']])
+  assert.deepEqual(schedule([mixed], now, 'multiday').map(event => event.labels), [['Ad hoc'], ['Daily'], ['Weekly']])
+
+  const threeThirty = new Date(2026, 11, 18, 15, 30, 0).getTime()
+  assert.deepEqual(clockAngles(threeThirty), { hour: 105, minute: 180 })
+  const midnight = new Date(2026, 11, 18, 0, 0, 0).getTime()
+  assert.deepEqual(clockAngles(midnight), { hour: 0, minute: 0 })
 })
 
 test('countdowns and near-empty or near-full readings do not round to zero or full', () => {

@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "usage-pace",
   "name": "Usage++",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Compare provider quotas with a steady pace and see upcoming resets in the right sidebar.",
   "license": "MIT",
   "engines": { "orca": ">=1.4.312" },

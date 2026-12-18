@@ -5,10 +5,13 @@ the limits Orca reports for each provider, including model groups and additional
 account snapshots. Select a provider to collapse it. Select a limit to see how
 much quota remains and how long it might last.
 
-**Resets** circles today in teal and shows one icon per provider on each
-upcoming reset date in local time. Select a marked date to see its exact
-times and limits. Select it again or choose **All resets** for the full list.
-Use the arrows to browse months and **Today** to return to the current month.
+**Resets** shows an analog 12-hour clock at the top for upcoming sub-day session
+resets (such as `5h session`), with an arc from the current time to the next
+reset. Below it, the calendar circles today in teal and shows one icon per
+provider on each upcoming daily or multi-day reset date in local time. Select a
+marked date to see its exact times and limits. Select it again or choose **All
+resets** for the full list. Use the arrows to browse months and **Today** to
+return to the current month.
 
 The calendar uses the next reset reported for each limit. Limits that reset
 together for one provider share a row. Limits without an upcoming timestamp

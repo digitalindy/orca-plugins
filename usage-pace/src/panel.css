@@ -203,6 +203,36 @@ strong { font-size: 13px; font-weight: 650; letter-spacing: -.01em }
 .unavailable summary { padding: 12px var(--gutter); list-style: disclosure-closed }
 .unavailable[open] summary { list-style: disclosure-open }
 .note { margin: 0 var(--gutter) 12px; white-space: pre-line; line-height: 1.65 }
+.session-clock {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 var(--gutter) 12px;
+  padding: 10px 12px;
+  background: var(--hover);
+  border-radius: 8px;
+}
+.analog-clock { flex: 0 0 96px; width: 96px; height: 96px }
+.clock-dial { fill: var(--orca-card, var(--orca-background)); stroke: var(--line); stroke-width: 1.2 }
+.clock-tick { stroke: var(--line); stroke-width: 1; stroke-linecap: round }
+.clock-tick.major { stroke: var(--quiet); stroke-width: 1.4 }
+.clock-wedge { fill: var(--used); fill-opacity: .14 }
+.clock-arc { fill: none; stroke: var(--used); stroke-width: 2.5; stroke-linecap: round }
+.clock-hand { stroke: var(--orca-foreground); stroke-linecap: round }
+.clock-hand.hour { stroke-width: 2.3 }
+.clock-hand.minute { stroke: var(--quiet); stroke-width: 1.5 }
+.clock-center { fill: var(--orca-foreground) }
+.clock-marker { fill: var(--used); stroke: var(--orca-background); stroke-width: 1.5 }
+.clock-marker[data-provider=claude] { fill: #de7954 }
+.clock-marker[data-provider=codex] { fill: #3985ed }
+.clock-marker[data-provider=antigravity] { fill: #72caa4 }
+.clock-marker[data-provider=copilot] { fill: #9164de }
+.session-list { flex: 1; min-width: 0; display: grid; gap: 6px }
+.session-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 6px }
+.session-heading strong { font-size: 12px }
+.session-heading .muted, .session-empty { font-size: 11px }
+.session-clock article { margin: 0; padding: 4px 0 0; gap: 10px; border-top: 1px solid var(--line) }
+.session-clock .times { flex: 0 0 auto; min-width: 56px }
 .calendar { padding: 0 var(--gutter) 12px }
 .month-controls {
   display: flex;
@@ -292,4 +322,6 @@ article {
   .values, .label { font-size: 11px }
   .countdown::before { display: none }
   article { gap: 6px }
+  .session-clock { flex-direction: column; align-items: stretch; gap: 10px }
+  .analog-clock { align-self: center }
 }
